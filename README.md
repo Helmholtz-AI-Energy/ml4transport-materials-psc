@@ -5,10 +5,12 @@ This repository contains the database and code for **Data-driven analysis of hol
 
 ## Prerequisites
 
-The necessary packages (with the tested versions with Python 3.8.10) are specified in the file requirements.txt. These packages can be installed with pip:
+Use Python 3.12, the current tested environment. The upstream reproduction used
+Python 3.8.10; dependencies are listed in `pyproject.toml` and can be installed
+with pip:
 
 ```
-pip3 install -r requirements.txt
+pip install .
 ```
 
 ---
@@ -16,27 +18,69 @@ pip3 install -r requirements.txt
 ## Contents
 
 
-- **database_heterogeneous.csv**: file containing the data for all HTM for all perovskite families and device architectures
+- **data/database_heterogeneous.csv**: file containing the data for all HTM for all perovskite families and device architectures
 
-- **database_homogeneous.csv**: file containing the data of HTMs with a MAPbX3 perovskite and mesoporous architecture
+- **data/database_homogeneous.csv**: file containing the data of HTMs with a MAPbX3 perovskite and mesoporous architecture
 
-- **htms_PCE_predictor.py**: code to perform the ML predictions
+- **psc_transport_ml/htms_pce_predictor.py**: code to perform the ML predictions
 
-- **plot_fig4**: directory containing all files to reproduce Figure 4 of the manuscript
+- **examples/plot_fig4**: directory containing all files to reproduce Figure 4 of the manuscript
 
-- **plot_fig6**: directory containing all files to reproduce Figure 6 of the manuscript
+- **examples/plot_fig6**: directory containing all files to reproduce Figure 6 of the manuscript
 
 ---
 
 ## Usage and examples
 
-- The directories *plot_fig4* and *plot_fig6* contain the input files with the necessary information to reproduce Figure 4 and Figure 6, respectively. To do this, in each directory simply run:
+From the repository root, reproduce either figure using the corresponding configuration:
 
-```
-python htms_PCE_predictor.py
+```bash
+python -m psc_transport_ml.htms_pce_predictor examples/plot_fig4/input_htms_PCE_predictor.toml
+python -m psc_transport_ml.htms_pce_predictor examples/plot_fig6/input_htms_PCE_predictor.toml
 ```
 
-This will generate a .png file with the results in: *Figure.png*
+Each command writes `Figure.png` in the working directory.
+
+The Python API returns full-precision predictions and metrics:
+
+```python
+from psc_transport_ml.htms_pce_predictor import main
+
+result = main("examples/plot_fig6/input_htms_PCE_predictor.toml", print_plots=False)
+result["cv"]["metrics"]["rmse"]
+if result["test"] is not None:
+    result["test"]["device_ids"]
+    result["test"]["observed"]
+    result["test"]["predicted"]
+    result["test"]["metrics"]["pearson_r"]
+result["hyperparameters"]
+```
+
+`main()` returns a plain dictionary with `hyperparameters`, `cv`, and `test` keys.
+It contains CV results and optional test results, each with device IDs,
+observed and predicted PCE, RMSE, Pearson and Spearman correlations, and median
+absolute error. `result["test"]` is `None` when `test_proportion = 0.0`. Printed output
+is retained; `print_plots=None` (the default) follows the input configuration.
+CSV paths still resolve relative to the working directory.
+
+`pce_bin_edge_count` sets the number of PCE bin edges used for stratifying the
+train/test split. It defaults to 7 for paper reproduction; changing it can change
+which devices enter the test set. It is unused when `test_proportion = 0.0`.
+
+Set `fingerprint_length` in the TOML configuration to the number of bits in each
+stored fingerprint (default: 2048). The data must already contain fingerprints
+of that length; this setting does not generate new fingerprints. Entries must
+be exactly 0 or 1, including when written as `0.0` or `1.0`.
+
+To create TOML copies of the legacy configurations:
+
+```bash
+python scripts/convert_config.py examples/plot_fig4/input_htms_PCE_predictor.inp examples/plot_fig6/input_htms_PCE_predictor.inp
+```
+
+The helper writes a `.toml` file beside each input, lowercasing option names and
+retaining values. Python tuples become arrays and comments are omitted. Existing
+outputs are not overwritten. The predictor reads the resulting `.toml` files.
 
 ---
 
@@ -45,14 +89,16 @@ This will generate a .png file with the results in: *Figure.png*
 From the repository root, using the Python environment with the requirements installed:
 
 ```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install -e ".[dev]"
 python -m pytest -v
 ```
 
-The development requirements add pytest. The two tests run the original Figure 4
-and Figure 6 configurations, including leave-one-out cross-validation, with only
-plot generation disabled. They do not optimize hyperparameters or write figures.
-The complete check takes about two minutes in the current Python 3.12 environment.
+The development requirements add pytest. The two paper-reproduction cases run the
+original Figure 4 and Figure 6 configurations, including leave-one-out
+cross-validation, with plot generation disabled through the Python API. They do
+not optimize hyperparameters or write figures. A small additional test checks the
+no-test-set result and scalar optimization objective. The complete check takes
+about two minutes in the current Python 3.12 environment.
 
 The reference data in `tests/data/table1.csv` and `table2.csv` are transcribed from
 Tables 1 and 2 of [del Cueto et al., J. Phys. Chem. C (2022)](https://doi.org/10.1021/acs.jpcc.2c04725),
@@ -68,8 +114,9 @@ correlations reported in Section 3 on journal pages 13056–13057:
 
 PCE and RMSE are in percentage points. The paper calls the leave-one-out CV
 results “training” results. Predictions and correlations allow a difference of
-0.01 to accommodate independently rounded published and printed results; RMSE
-allows 0.055 because the paper reports one decimal and the script prints two.
+0.01 and RMSE allows 0.055. These conservative tolerances are retained from the
+original printed-output comparison to allow for publication rounding. Tests now
+compare returned full-precision arrays and metrics directly, without parsing text.
 A tiny floating-point margin is included at the tolerance boundaries.
 These tests establish agreement at publication precision, not full-precision
 numerical equivalence. Individual CV predictions are not supplied in these tables.
