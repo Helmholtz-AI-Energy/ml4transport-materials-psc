@@ -1,6 +1,0 @@
-###### Requirements with versions tested with Python 3.8.10 ######`
-numpy
-pandas
-scipy
-scikit-learn
-matplotlib
