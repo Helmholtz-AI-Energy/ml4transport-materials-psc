@@ -54,7 +54,7 @@ and Figure 6 configurations, including leave-one-out cross-validation, with only
 plot generation disabled. They do not optimize hyperparameters or write figures.
 The complete check takes about two minutes in the current Python 3.12 environment.
 
-The reference data in `tests/data/exp-vs-predicted-pce-heterogeneous.csv` and `exp-vs-predicted-pce-homogeneous.csv` are transcribed from
+The reference data in `tests/data/table1.csv` and `table2.csv` are transcribed from
 Tables 1 and 2 of [del Cueto et al., J. Phys. Chem. C (2022)](https://doi.org/10.1021/acs.jpcc.2c04725),
 PDF page 5 (journal page 13057). They contain all 27 heterogeneous and 10 homogeneous
 test devices. The tests check test-device IDs, experimental PCE, predicted PCE,
