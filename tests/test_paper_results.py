@@ -1,22 +1,27 @@
-"""Compare the original predictor with Tables 1–2 and Figures 4 and 6."""
+"""Compare returned predictions with Tables 1–2 and Figures 4 and 6."""
 
 import csv
-import importlib.util
-import re
+from functools import partial
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from psc_transport_ml import htms_pce_predictor as predictor
+
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location(
-    "predictor", ROOT / "htms_PCE_predictor.py"
-)
-assert SPEC is not None and SPEC.loader is not None
-predictor = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(predictor)
 
 
-# Define two test cases from the del Cueto paper to run.
+@pytest.mark.parametrize("test_proportion", [-0.1, 1.0])
+def test_invalid_test_proportion(tmp_path: Path, test_proportion: float) -> None:
+    """Reject invalid test fractions before loading data or fitting a model."""
+    config = tmp_path / "invalid.toml"
+    config.write_text(f"test_proportion = {test_proportion}\n")
+    with pytest.raises(ValueError, match="0 <= test_proportion < 1"):
+        predictor.main(config, print_plots=False)
+
+
+# Define the two reproduction cases from the del Cueto paper.
 @pytest.mark.parametrize(
     "figure, table, cv_count, cv_rmse, test_rmse, cv_r, test_r",
     [(4, 1, 242, 3.0, 3.0, 0.68, 0.72), (6, 2, 90, 2.8, 2.7, 0.59, 0.57)],
@@ -31,28 +36,29 @@ def test_paper_results(
     cv_r: float,
     test_r: float,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Temporarily change the working dir to repo root to make original relative CSV paths work.
+    """Reproduce the published device predictions and aggregate metrics."""
+    # CSV paths are relative to the repository root.
     monkeypatch.chdir(ROOT)
-    # Replace `do_plots` with a function that does nothing to avoid plotting.
-    monkeypatch.setattr(predictor, "do_plots", lambda *args: None)
-    # Run the original workflow with corresponding figure 4 or figure 6 config.
-    # This performs the original preprocessing, train/test split, leave-one-out cross validation, and test prediction.
-    # As the configurations contain saved hyperparameters, so optimization is not rerun.
-    predictor.main(str(ROOT / f"plot_fig{figure}/input_htms_PCE_predictor.inp"))
-
-    # Capture what the predictor prints and split its output.
-    cv_output, test_output = capsys.readouterr().out.split("Test predictions", 1)
-    # Extract devide ID, experimental PCE, and predicted PCE.
-    pattern = r"PSC No.:\s*(\d+)\. Real PCE:\s*([\d.]+)\. Predicted PCE:\s*([-\d.]+)"
-    # Check that CV section contains expected number of predictions.
-    assert len(re.findall(pattern, cv_output)) == cv_count
-    # Check that no test-device ID appears twice.
-    rows = re.findall(pattern, test_output)
-    actual = {int(key): (float(y), float(pred)) for key, y, pred in rows}
-    assert len(rows) == len(actual), "Duplicate test device IDs"
-    # Read reference values from original publication.
+    # Saved hyperparameters skip optimization; fitting and CV still run.
+    result = predictor.main(
+        ROOT / f"examples/plot_fig{figure}/input_htms_PCE_predictor.toml",
+        print_plots=False,
+    )
+    assert len(result["cv"]["predicted"]) == cv_count
+    assert result["test"] is not None
+    test = result["test"]
+    assert len(test["device_ids"]) == len(set(test["device_ids"])), (
+        "Duplicate test device IDs"
+    )
+    assert len(test["device_ids"]) == len(test["observed"]) == len(test["predicted"])
+    actual = {
+        int(device_id): (observed, predicted)
+        for device_id, observed, predicted in zip(
+            test["device_ids"], test["observed"], test["predicted"], strict=True
+        )
+    }
+    # Reference values are transcribed from the original publication.
     with (ROOT / f"tests/data/table{table}.csv").open(newline="") as source:
         expected = {
             int(row["device_id"]): (
@@ -65,10 +71,7 @@ def test_paper_results(
         # Table 2 says 134; the homogeneous CSV has 133 (HTM-40) instead.
         # Preserve the published ID in the fixture; see README for evidence.
         expected[133] = expected.pop(134)
-    # Require exactly the expected set of test-device IDs. Catch potential changes to the split, independent of actual
-    # prediction acc.
     assert actual.keys() == expected.keys(), "Test split differs from paper"
-    # Compare experimental PCE values and predicted PCE values for each device.
     for device_id, (observed, predicted) in expected.items():
         assert actual[device_id][0] == pytest.approx(observed, abs=0.005, rel=0), (
             device_id
@@ -77,19 +80,104 @@ def test_paper_results(
             device_id
         )
 
-    # Compare aggregate metrics.
-    for split, expected_rmse, expected_r in (
-        ("cv", cv_rmse, cv_r),
-        ("test", test_rmse, test_r),
+    for predictions, expected_rmse, expected_r in (
+        (result["cv"], cv_rmse, cv_r),
+        (test, test_rmse, test_r),
     ):
-        # Extract printed CV/test Pearson correlations and RMSE values.
-        match = re.search(
-            rf"r_{split}\s*:\s*([-\d.]+), rho_{split}:\s*[-\d.]+, "
-            rf"rmse_{split}:\s*([\d.]+)",
-            test_output,
+        assert predictions["metrics"]["pearson_r"] == pytest.approx(
+            expected_r, abs=0.010001, rel=0
         )
-        assert match is not None, f"Missing {split} metrics"
-        assert float(match[1]) == pytest.approx(expected_r, abs=0.010001, rel=0), split
-        assert float(match[2]) == pytest.approx(expected_rmse, abs=0.055001, rel=0), (
-            split
+        assert predictions["metrics"]["rmse"] == pytest.approx(
+            expected_rmse, abs=0.055001, rel=0
         )
+        # Returned metrics must agree with the full-precision returned arrays.
+        errors = predictions["observed"] - predictions["predicted"]
+        assert predictions["metrics"]["rmse"] == pytest.approx(
+            np.sqrt(np.mean(errors**2))
+        )
+        assert predictions["metrics"]["median_absolute_error"] == pytest.approx(
+            np.median(np.abs(errors))
+        )
+        assert predictions["metrics"]["pearson_r"] == pytest.approx(
+            np.corrcoef(predictions["observed"], predictions["predicted"])[0, 1]
+        )
+
+
+def test_evaluation_without_test_set() -> None:
+    """A final call returns CV data; an optimizer call still returns a scalar."""
+    features = np.zeros((6, 2049))
+    features[:, -1] = np.arange(6)
+    targets = np.array([8.0, 10.0, 9.0, 14.0, 12.0, 16.0])
+    settings = {
+        "gamma_fp": 0.0,
+        "gamma_mol": 0.1,
+        "gamma_type": 0.0,
+        "gamma_arch": 0.0,
+        "gamma_dft": 0.0,
+        "gamma_dope": 0.0,
+        "alpha": 0.1,
+    }
+    evaluate = partial(
+        predictor.evaluate_model,
+        features_cv=features,
+        features_test=None,
+        targets_cv=targets,
+        targets_test=None,
+        model_name="KRR",
+        all_hyperparams=settings,
+        cv_method="kf",
+        kfold=3,
+        xcols_fp=["fingerprint"],
+        xcols_mol=["structure"],
+        xcols_type=[],
+        xcols_arch=[],
+        xcols_dft=[],
+        xcols_dope=[],
+        ycols=["PCE (%)"],
+        print_plots=False,
+        device_ids_cv=np.arange(6),
+        device_ids_test=None,
+    )
+    result = evaluate(None, final_call=True)
+    score = evaluate(np.array([0.1, 0.1]), final_call=False)
+    assert isinstance(result, dict)
+    assert result["test"] is None
+    np.testing.assert_array_equal(result["cv"]["device_ids"], np.arange(6))
+    np.testing.assert_array_equal(result["cv"]["observed"], targets)
+    assert isinstance(score, float)
+    assert score == pytest.approx(result["cv"]["metrics"]["rmse"])
+    settings["alpha"] = 1.0
+    assert result["hyperparameters"]["alpha"] == 0.1, (
+        "Results must snapshot the settings"
+    )
+
+
+def test_knn_single_feature_optimization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Selecting k with one active feature block must retain its weight."""
+    monkeypatch.chdir(ROOT)
+    source = ROOT / "examples/plot_fig6/input_htms_PCE_predictor.toml"
+    overrides = {
+        "ml": "'kNN'",
+        "neighbors": "[1, 2]",
+        "optimize_hyperparams": "true",
+        "cv": "'kf'",
+        "kfold": "2",
+        "test_proportion": "0.0",
+        "gamma_fp": "0.0",
+        "gamma_mol": "0.1",
+        "gamma_dft": "0.0",
+        "gamma_dope": "0.0",
+    }
+    config = tmp_path / "knn.toml"
+    lines = []
+    for line in source.read_text().splitlines():
+        key = line.split("=", 1)[0].strip()
+        lines.append(f"{key} = {overrides[key]}" if key in overrides else line)
+    config.write_text("\n".join(lines) + "\n")
+    result = predictor.main(config, print_plots=False)
+    assert result["hyperparameters"]["neighbor_value"] in (1, 2)
+    assert result["hyperparameters"]["gamma_mol"] == 0.1
+    assert result["test"] is None
+    assert len(result["cv"]["predicted"]) == 100
