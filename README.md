@@ -22,7 +22,10 @@ pip install .
 
 - **data/database_homogeneous.csv**: file containing the data of HTMs with a MAPbX3 perovskite and mesoporous architecture
 
-- **psc_transport_ml/htms_pce_predictor.py**: code to perform the ML predictions
+- **psc_transport_ml/htms_pce_predictor.py**: TOML-driven CLI and Python workflow
+- **psc_transport_ml/config.py** and **data.py**: settings, CSV loading, feature assembly, and splitting
+- **psc_transport_ml/models.py** and **kernels.py**: estimator construction and HTM similarity functions
+- **psc_transport_ml/optimization.py** and **evaluation.py**: tuning and prediction assessment
 
 - **examples/plot_fig4**: directory containing all files to reproduce Figure 4 of the manuscript
 
@@ -81,6 +84,37 @@ python scripts/convert_config.py examples/plot_fig4/input_htms_PCE_predictor.inp
 The helper writes a `.toml` file beside each input, lowercasing option names and
 retaining values. Python tuples become arrays and comments are omitted. Existing
 outputs are not overwritten. The predictor reads the resulting `.toml` files.
+
+---
+
+## GPR baseline
+
+Run the GPR baseline from the repository root:
+
+```bash
+python -m psc_transport_ml.htms_pce_predictor examples/gpr_baseline/input.toml
+```
+
+The example config uses these model settings:
+
+```toml
+ml = "GPR"
+optimize_hyperparams = false
+length_scale = 4.0
+noise_variance = 0.1
+```
+
+This uses a fixed RBF covariance on the assembled features. Its length scale
+is in preprocessed feature units, and its noise variance is in squared PCE
+percentage points. Continuous descriptors are scaled inside each training fold
+for GPR. KRR and kNN retain the original workflow's full-dataset scaling for
+compatibility with the reproduction tests. The RBF baseline does not reuse the
+paper's custom kernel. It is a starting point for experimentation.
+
+When a test split is configured, the GPR result contains `test["latent_std"]`
+and `test["predictive_std"]`. The latter includes the configured measurement
+noise. These are model-based estimates and require calibration checks before
+they are used to rank candidates.
 
 ---
 
