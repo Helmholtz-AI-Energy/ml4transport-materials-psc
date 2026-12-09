@@ -1,0 +1,61 @@
+from sklearn.compose import ColumnTransformer
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import RBF
+from sklearn.kernel_ridge import KernelRidge
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+from .kernels import build_krr_kernel, total_dist
+
+FEATURE_BLOCKS = ("fp", "mol", "type", "arch", "dft", "dope")
+
+
+def build_estimator(model_name, settings, feature_columns):
+    """Build an unfitted regressor from the selected settings."""
+    if model_name == "GPR":
+        regressor = GaussianProcessRegressor(
+            kernel=RBF(length_scale=settings["length_scale"]),
+            alpha=settings["noise_variance"],
+            optimizer=None,
+        )
+        # Locate the continuous blocks relative to the end of each row,
+        # independent of the number of fingerprint bits.
+        offset = -sum(map(len, feature_columns[1:]))
+        continuous = []
+        for block, columns in zip(FEATURE_BLOCKS[1:], feature_columns[1:], strict=True):
+            end = offset + len(columns)
+            if block in {"mol", "dft"}:
+                continuous.extend(range(offset, end))
+            offset = end
+        if not continuous:
+            return regressor
+        scale = ColumnTransformer(
+            [("continuous", StandardScaler(), continuous)], remainder="passthrough"
+        )
+        return make_pipeline(scale, regressor)
+
+    similarity = {
+        f"gamma_{block}": abs(settings[f"gamma_{block}"]) for block in FEATURE_BLOCKS
+    }
+    similarity.update(
+        {
+            f"xcols_{block}": columns
+            for block, columns in zip(FEATURE_BLOCKS, feature_columns, strict=True)
+        }
+    )
+    if model_name == "kNN":
+        return KNeighborsRegressor(
+            n_neighbors=settings["neighbor_value"],
+            weights="distance",
+            metric=total_dist,
+            algorithm="brute",
+            metric_params=similarity,
+        )
+    if model_name == "KRR":
+        return KernelRidge(
+            alpha=abs(settings["alpha"]),
+            kernel=build_krr_kernel(),
+            kernel_params=similarity,
+        )
+    raise ValueError(f"Unknown model: {model_name}")

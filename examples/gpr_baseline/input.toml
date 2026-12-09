@@ -1,0 +1,19 @@
+# Illustrative settings for an HTM GPR baseline.
+inp_csv_file = "data/database_homogeneous.csv"
+print_plots = false
+fingerprint_length = 2048
+xcols_fp = ["fingerprint"]
+xcols_mol = ["spiro", "carbazole", "triphenylamine", "acenaphthene", "benzotrithiophene", "CSP3", "aliphatic_carbocycles", "aliphatic_heterocycles", "PBF"]
+xcols_type = ["OHE_Family_1", "OHE_Family_2", "OHE_Family_3", "OHE_Family_4", "OHE_Family_5", "OHE_Family_6"]
+xcols_arch = ["OHE_IP", "OHE_M", "OHE_P"]
+xcols_dft = ["HOMO_E", "LUMO_E", "Reorg"]
+xcols_dope = ["OHE_LiTFSi", "OHE_t-BP", "OHE_FK102", "OHE_FK209", "OHE_FK269", "OHE_F4-TCNQ", "OHE_MY11", "OHE_Et4N-TFSI", "OHE_H-TFSI", "OHE_2-Py"]
+ycols = ["PCE (%)"]
+ml = "GPR"
+optimize_hyperparams = false
+cv = "kf"
+kfold = 10
+test_proportion = 0.1
+pce_bin_edge_count = 7
+length_scale = 4.0
+noise_variance = 0.1
