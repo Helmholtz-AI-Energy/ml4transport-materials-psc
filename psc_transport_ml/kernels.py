@@ -198,8 +198,16 @@ def tanimoto_dist(x1: np.ndarray, x2: np.ndarray) -> float:
     return distance
 
 
-def build_krr_kernel() -> Callable[..., float]:
-    """Build the pairwise callable for the published product kernel.
+def build_krr_kernel(*, psd: bool = False) -> Callable[..., float]:
+    """Build the HTM product kernel.
+
+    Parameters
+    ----------
+    psd : bool, optional
+        Use exp(-gamma * (1 - Tanimoto)) for the fingerprint block. For binary
+        fingerprints and nonnegative block weights this makes the product
+        positive semidefinite. The default retains the published squared
+        Tanimoto distance for reproduction.
 
     Returns
     -------
@@ -355,8 +363,11 @@ def build_krr_kernel() -> Callable[..., float]:
         k_dope = 1.0
         # calculate Tanimoto kernel
         if gamma_fp != 0:
-            d_fp = tanimoto_dist(x1_fp, x2_fp)
-            k_fp = np.exp(-gamma_fp * (d_fp) ** 2)
+            if psd and not (x1_fp.any() or x2_fp.any()):
+                d_fp = 0.0  # Two empty fingerprints represent the same bit set.
+            else:
+                d_fp = tanimoto_dist(x1_fp, x2_fp)
+            k_fp = np.exp(-gamma_fp * (d_fp if psd else d_fp**2))
         # calculate Molecular kernel
         if gamma_mol != 0:
             d_mol = np.linalg.norm(x1_mol - x2_mol)
