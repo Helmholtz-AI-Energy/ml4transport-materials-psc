@@ -118,6 +118,18 @@ they are used to rank candidates.
 
 ---
 
+## HTM comparison with the PSD kernel
+
+From the repository root, run matched KRR and GPR on the Figure 6 split:
+
+```bash
+PYTHONPATH=. python scripts/compare_psd_kernel.py ./comparison-output
+```
+
+The script reports test errors and interval coverage and saves the GPR plot as a PNG and PDF.
+
+---
+
 ## Check reproduction of the paper
 
 From the repository root, using the Python environment with the requirements installed:
