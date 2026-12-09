@@ -130,6 +130,52 @@ The script reports test errors and interval coverage and saves the GPR plot as a
 
 ---
 
+## Optional Propulate tuning for HTM KRR
+
+With an MPI runtime available, install the optional dependencies:
+
+```bash
+python -m pip install -e ".[propulate]"
+```
+
+Copy a Figure 6 TOML configuration and set or add these options:
+
+```toml
+optimize_hyperparams = true
+optimizer = "propulate"
+optimizer_seed = 2020
+propulate_population = 10
+propulate_evaluations = 20
+```
+
+Run the copy through the same module entry point. The Propulate backend currently
+runs with one MPI rank and uses a fresh temporary checkpoint directory per search.
+It shares the KRR parameter bounds and training-only CV objective with differential
+evolution. Differential evolution remains the default and accepts
+`optimizer_seed` and `diff_maxiter` for controlled comparisons.
+
+After installing the `dev` and `propulate` extras, run the matched-budget Figure 6 test:
+
+```bash
+python -m pytest -q -rP tests/test_propulate_htm.py
+```
+
+The test holds the Figure 6 train/test split, five CV folds, and search bounds
+fixed. Each backend scores 20 candidates, tuning `gamma_fp` and `alpha` while
+holding the other weights fixed. The final held-out evaluation is separate.
+
+One local run (Python 3.12, SciPy 1.12.0, Propulate 1.2.2, seed 2020):
+
+| Optimizer | CV RMSE | Held-out RMSE |
+| --- | ---: | ---: |
+| Differential evolution | 2.9836 | 2.7268 |
+| Propulate | 2.9751 | 2.7406 |
+
+RMSE is in PCE percentage points. This small, single-seed check verifies the
+integration and equal budget. Ranking the optimizers would require more runs.
+
+---
+
 ## Check reproduction of the paper
 
 From the repository root, using the Python environment with the requirements installed:

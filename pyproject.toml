@@ -28,6 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+propulate = ["propulate>=1.2.2,<2"]
 dev = [
     "pre-commit",
     "ruff",
