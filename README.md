@@ -130,6 +130,20 @@ The script reports test errors and interval coverage and saves the GPR plot as a
 
 ---
 
+## ETM kernel comparison
+
+From the repository root, install the package, Excel reader, and fingerprint tools.
+Pass the path to your local ETM workbook:
+
+```bash
+python -m pip install -e . openpyxl rdkit
+python scripts/compare_etm_kernels.py "/path/to/AI_ETM_Database.xlsx"
+```
+
+The example compares mean, descriptor RBF KRR, and PSD Morgan–Tanimoto KRR on the same molecule-grouped folds.
+
+---
+
 ## Check reproduction of the paper
 
 From the repository root, using the Python environment with the requirements installed:
