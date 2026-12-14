@@ -10,7 +10,28 @@ DEFAULT_FINGERPRINT_LENGTH = 2048
 
 
 def load_dataset(path: str | Path) -> pd.DataFrame:
-    """Load a configured device CSV."""
+    """Load device records from the CSV configured for an HTM run.
+
+    Parameters
+    ----------
+    path : str | pathlib.Path
+        CSV path from the experiment configuration. Relative paths are
+        resolved from the current working directory.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Device records with the CSV column names. The workflow uses
+        the `No.` column for device IDs and passes the configured feature
+        and PCE columns to `prepare_features_and_targets`.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the CSV path does not exist.
+    pandas.errors.ParserError
+        If pandas cannot parse the CSV.
+    """
     return pd.read_csv(path)
 
 
@@ -28,7 +49,7 @@ def prepare_features_and_targets(
     scale_continuous: bool = True,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Parse fingerprints and assemble the original standardized feature matrix.
+    Parse stored fingerprints and assemble features and PCE targets.
 
     Parameters
     ----------
@@ -50,9 +71,9 @@ def prepare_features_and_targets(
         Target column names; the workflow expects a single PCE target.
     fingerprint_length : int, optional
         Expected number of bits per fingerprint; defaults to the paper's 2,048 bits.
-
     scale_continuous : bool, optional
-        Scale on all rows for paper reproduction. Set false for fold-local scaling.
+        Fit structural and electronic scalers on all rows when true for paper
+        reproduction. Pass false when the estimator handles fold-local scaling.
 
     Returns
     -------
@@ -60,17 +81,13 @@ def prepare_features_and_targets(
         Feature matrix ordered as fingerprint, structural descriptors, family,
         architecture, electronic descriptors, and additives.
     targets : np.ndarray
-        One-dimensional numeric PCE target array.
+        One-dimensional numeric PCE target array in the same row order as the features.
 
     Raises
     ------
     ValueError
         If fingerprint_length is not positive, or a fingerprint has the wrong length
         or contains values other than 0 and 1.
-
-    Notes
-    -----
-    Scaling is fitted on the full dataset to preserve the published workflow.
     """
     if fingerprint_length < 1:
         raise ValueError("fingerprint_length must be positive")
@@ -120,7 +137,29 @@ def prepare_features_and_targets(
 
 
 def split_devices(features, targets, device_ids, config):
-    """Split aligned arrays using the paper's PCE stratification."""
+    """Split device arrays together using PCE-stratified sampling.
+
+    Parameters
+    ----------
+    features : np.ndarray
+        Feature matrix with one row per device.
+    targets : np.ndarray
+        One-dimensional PCE targets aligned with the feature rows.
+    device_ids : np.ndarray
+        One-dimensional device IDs in the same row order.
+    config : dict
+        Experiment settings. `test_proportion` sets the held-out fraction.
+        `pce_bin_edge_count` sets the number of stratification bin edges
+        and defaults to seven.
+
+    Returns
+    -------
+    tuple[np.ndarray | None, ...]
+        Six entries: training features, test features, training targets,
+        test targets, training IDs, and test IDs. When the test fraction
+        is zero, the training entries contain all devices and the test
+        entries are None.
+    """
     # Use all rows for cross-validation unless a test set is requested.
     features_cv, targets_cv, device_ids_cv = features, targets, device_ids
     features_test = targets_test = device_ids_test = None

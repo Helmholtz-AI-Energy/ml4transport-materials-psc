@@ -40,7 +40,7 @@ from .plotting import plot as plot
 
 def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
     """
-    Run the configured preprocessing, fitting, and evaluation workflow.
+    Run an HTM experiment from its TOML configuration.
 
     Parameters
     ----------
@@ -54,7 +54,8 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
     dict
         Keys are "hyperparameters", "cv", and "test". Each prediction set contains
         "device_ids", "observed", "predicted", and "metrics". The test set is None
-        when `test_proportion` is zero.
+        when `test_proportion` is zero. Held-out GPR results include
+        `latent_std` and `predictive_std` in PCE percentage points.
     """
     config = read_config(input_config)
     if not 0 <= config["test_proportion"] < 1:

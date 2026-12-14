@@ -65,7 +65,23 @@ class HTMCovariance(Kernel):
         pass
 
     def __call__(self, x, y=None, eval_gradient=False):
-        """Evaluate train or cross-covariances with no free kernel parameters."""
+        """Evaluate the fixed PSD kernel between two device matrices.
+
+        Parameters
+        ----------
+        x : np.ndarray
+            Device features with one row per device.
+        y : np.ndarray | None, optional
+            Second feature matrix. None uses `x` on both axes.
+        eval_gradient : bool, optional
+            Include a gradient array for scikit-learn's kernel interface.
+
+        Returns
+        -------
+        np.ndarray | tuple[np.ndarray, np.ndarray]
+            Kernel matrix with one row per device in `x`. When requested,
+            the gradient has an empty final axis because the kernel is fixed.
+        """
         gram = np.array(
             [[pairwise(a, b, **parameters) for b in (x if y is None else y)] for a in x]
         )
@@ -74,7 +90,18 @@ class HTMCovariance(Kernel):
         return gram
 
     def diag(self, x):
-        """Return the unit self-covariances."""
+        """Return self-covariances for the given devices.
+
+        Parameters
+        ----------
+        x : np.ndarray
+            Device features with one row per device.
+
+        Returns
+        -------
+        np.ndarray
+            One unit self-covariance per device.
+        """
         return np.ones(len(x))
 
     def is_stationary(self):
@@ -116,7 +143,19 @@ for block, names in zip(FEATURE_BLOCKS[1:], columns[1:], strict=True):
 
 
 def scaled_gram(mask):
-    """Fit descriptor scaling on the selected rows before evaluating the Gram matrix."""
+    """Build the training-cohort kernel matrix with fold-local scaling.
+
+    Parameters
+    ----------
+    mask : np.ndarray | slice
+        Boolean mask or slice selecting the rows used to fit the scalers.
+
+    Returns
+    -------
+    np.ndarray
+        Kernel matrix for all devices in the training cohort, including
+        rows excluded from the scaler fit.
+    """
     exponent = fixed_exponent.copy()
     for weight, values in continuous:
         scaled = StandardScaler().fit(values[mask]).transform(values)

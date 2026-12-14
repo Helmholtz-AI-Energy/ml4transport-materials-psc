@@ -49,9 +49,9 @@ def evaluate_model(
     targets_test : np.ndarray | None
         Held-out PCE values, or None when no test set is requested.
     model_name : str
-        Model selector: "KRR" or "kNN".
+        Model selector: "KRR", "kNN", or "GPR".
     all_hyperparams : dict[str, float]
-        Kernel weights and model settings; candidate values update this dictionary.
+        Base model settings. Candidate values override a copy during evaluation.
     cv_method : str
         Cross-validation selector: "loo" or "kf".
     kfold : int
@@ -69,7 +69,8 @@ def evaluate_model(
     xcols_dope : list[str]
         Binary additive column names.
     ycols : list[str]
-        Target column names; the workflow expects a single PCE target.
+        Target column names passed by the HTM workflow. Metrics use the
+        supplied target arrays.
     final_call : bool
         Whether to report individual predictions and optionally plot results.
     print_plots : bool
@@ -83,7 +84,8 @@ def evaluate_model(
     -------
     float | dict
         CV RMSE during optimization (final_call=False), otherwise predictions,
-        metrics, and a copy of the selected hyperparameters.
+        metrics, and a copy of the selected hyperparameters. Held-out GPR
+        results also include latent and measurement-inclusive standard deviations.
     """
     if hyperparams is not None:
         names = search_parameters(model_name, all_hyperparams)
@@ -187,7 +189,7 @@ def kf_loo_cv(
     y : np.ndarray
         PCE targets in percentage points.
     estimator : RegressorMixin
-        Configured scikit-learn regressor; test evaluation fits it in place.
+        Configured scikit-learn regressor. A clone is fitted in each fold.
     cv_method : str
         Cross-validation selector: "loo" or "kf".
     kfold : int
@@ -268,9 +270,9 @@ def get_pred_errors(
     y_test_predicted : np.ndarray | None
         Predicted held-out PCE values, if present.
     estimator : RegressorMixin
-        Configured scikit-learn regressor; test evaluation fits it in place.
+        Configured estimator used to report model settings.
     model_name : str
-        Model selector: "KRR" or "kNN".
+        Model selector: "KRR", "kNN", or "GPR".
 
     Returns
     -------

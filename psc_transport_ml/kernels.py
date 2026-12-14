@@ -21,7 +21,7 @@ def total_dist(
     xcols_dope: list[str],
 ) -> float:
     """
-    Calculate the weighted sum of distances across all six feature blocks.
+    Calculate the distance used to weight neighbors in HTM kNN.
 
     Parameters
     ----------
@@ -30,19 +30,20 @@ def total_dist(
     x2 : np.ndarray
         Second one-dimensional feature vector.
     gamma_fp : float
-        Weight of the fp feature block; zero disables its kernel factor.
+        Weight of the fingerprint distance.
     gamma_mol : float
-        Weight of the mol feature block; zero disables its kernel factor.
+        Weight of the structural descriptor distance.
     gamma_type : float
-        Weight of the type feature block; zero disables its kernel factor.
+        Weight of the perovskite-family distance.
     gamma_arch : float
-        Weight of the arch feature block; zero disables its kernel factor.
+        Weight of the device-architecture distance.
     gamma_dft : float
-        Weight of the dft feature block; zero disables its kernel factor.
+        Weight of the electronic descriptor distance.
     gamma_dope : float
-        Weight of the dope feature block; zero disables its kernel factor.
+        Weight of the additive distance.
     xcols_fp : list[str]
-        Fingerprint column names; the first column contains the stored bit vectors.
+        Fingerprint column names retained for the metric interface. The
+        fingerprint length is inferred from the feature vector.
     xcols_mol : list[str]
         Structural descriptor column names, in feature order.
     xcols_type : list[str]
@@ -187,7 +188,8 @@ def tanimoto_dist(x1: np.ndarray, x2: np.ndarray) -> float:
     Returns
     -------
     float
-        Fingerprint distance; two all-zero fingerprints are undefined.
+        One minus Tanimoto similarity. The denominator is zero when both
+        fingerprints are empty, so the distance is undefined in that case.
     """
     similarity = (np.dot(np.transpose(x1), x2)) / (
         np.dot(np.transpose(x1), x1)
@@ -252,7 +254,8 @@ def build_krr_kernel(*, psd: bool = False) -> Callable[..., float]:
         gamma_dope : float
             Weight of the dope feature block; zero disables its kernel factor.
         xcols_fp : list[str]
-            Fingerprint column names; the first column contains the stored bit vectors.
+            Fingerprint column names retained for the kernel interface. The
+            fingerprint length is inferred from the feature vector.
         xcols_mol : list[str]
             Structural descriptor column names, in feature order.
         xcols_type : list[str]
