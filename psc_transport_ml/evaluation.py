@@ -198,8 +198,10 @@ def kf_loo_cv(
 
     Returns
     -------
-    tuple[np.ndarray, np.ndarray]
-        Observed and out-of-fold predicted PCE arrays in input row order.
+    y_real : np.ndarray
+        Measured PCE values in input row order.
+    y_predicted : np.ndarray
+        Out-of-fold PCE predictions in the same row order.
     """
     # Assign cross-validation: k-fold or LOO (k-fold random state fixed now for reproducibility)
     if cv_method == "kf":
@@ -239,8 +241,10 @@ def test_set(
 
     Returns
     -------
-    tuple[np.ndarray, np.ndarray]
-        Observed and predicted held-out PCE arrays in input row order.
+    y_real : np.ndarray
+        Measured PCE values for the held-out devices in test row order.
+    y_predicted : np.ndarray
+        PCE predictions for the same devices in test row order.
     """
     # Calculate predicted values.
     y_predicted = estimator.fit(features_cv, targets_cv).predict(features_test)

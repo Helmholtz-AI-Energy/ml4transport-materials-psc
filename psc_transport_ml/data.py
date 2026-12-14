@@ -192,11 +192,20 @@ def split_devices(
 
     Returns
     -------
-    tuple
-        Six entries: training features, test features, training targets,
-        test targets, training IDs, and test IDs. When the test fraction
-        is zero, the training entries contain all devices and the test
-        entries are None.
+    features_cv : np.ndarray
+        Training features. Contains all device rows when the test fraction is zero.
+    features_test : np.ndarray | None
+        Held-out features, or None when no test set is requested.
+    targets_cv : np.ndarray
+        Measured training PCE values in the same row order as features_cv.
+    targets_test : np.ndarray | None
+        Measured held-out PCE values in the same row order as features_test,
+        or None when no test set is requested.
+    device_ids_cv : np.ndarray
+        Device IDs in the same row order as features_cv.
+    device_ids_test : np.ndarray | None
+        Device IDs in the same row order as features_test, or None when no
+        test set is requested.
     """
     # Use all rows for cross-validation unless a test set is requested.
     test_proportion = config["test_proportion"]
