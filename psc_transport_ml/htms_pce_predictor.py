@@ -94,8 +94,9 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
     ) = split_devices(features, targets, df["No."].to_numpy(), config)
 
     # GPR uses fixed noise and covariance settings. KRR and kNN can tune their settings.
-    gpr_kernel = config.get("gpr_kernel", "rbf")
+    gpr_kernel = "rbf"
     if model_name == "GPR":
+        gpr_kernel = config.get("gpr_kernel", gpr_kernel)
         settings = {"noise_variance": config.get("noise_variance", 0.1)}
         noise = settings["noise_variance"]
         if not math.isfinite(noise) or noise <= 0:
