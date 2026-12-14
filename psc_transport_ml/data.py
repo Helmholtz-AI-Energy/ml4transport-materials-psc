@@ -9,14 +9,14 @@ from sklearn.preprocessing import StandardScaler
 DEFAULT_FINGERPRINT_LENGTH = 2048
 
 
-def load_dataset(path: str | Path) -> pd.DataFrame:
+def load_htm_dataset(path: str | Path) -> pd.DataFrame:
     """
-    Load device records from the CSV configured for an HTM run.
+    Load device records from a CSV dataset file, configured for an HTM run.
 
     Parameters
     ----------
     path : str | pathlib.Path
-        CSV path from the experiment configuration. Relative paths are
+        Path to the CSV dataset. Relative paths are
         resolved from the current working directory.
 
     Returns

@@ -13,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 
 from psc_transport_ml.config import read_config
 from psc_transport_ml.data import (
-    load_dataset,
+    load_htm_dataset,
     prepare_features_and_targets,
     split_devices,
 )
@@ -27,7 +27,7 @@ parser.add_argument("output", type=Path, help="directory for the PNG and PDF plo
 output = parser.parse_args().output
 output.mkdir(parents=True, exist_ok=True)
 config = read_config("examples/plot_fig6/input_htms_PCE_predictor.toml")
-df = load_dataset(config["inp_csv_file"])
+df = load_htm_dataset(config["inp_csv_file"])
 columns = tuple(config[f"xcols_{block}"] for block in FEATURE_BLOCKS)
 raw, target = prepare_features_and_targets(
     df,

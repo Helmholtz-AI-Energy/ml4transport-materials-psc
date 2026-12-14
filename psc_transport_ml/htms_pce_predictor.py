@@ -22,7 +22,7 @@ from time import time
 from .config import read_config
 from .data import (
     DEFAULT_FINGERPRINT_LENGTH,
-    load_dataset,
+    load_htm_dataset,
     prepare_features_and_targets,
     split_devices,
 )
@@ -69,7 +69,7 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
     if print_plots is None:
         print_plots = config["print_plots"]
 
-    df = load_dataset(config["inp_csv_file"])
+    df = load_htm_dataset(config["inp_csv_file"])
     features, targets = prepare_features_and_targets(
         df,
         *feature_columns,
