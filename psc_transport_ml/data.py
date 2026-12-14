@@ -58,7 +58,8 @@ def prepare_features_and_targets(
     df : pd.DataFrame
         Source dataset; left unchanged by preprocessing.
     fingerprint_columns : list[str]
-        Fingerprint column names; the first column contains the stored bit vectors.
+        Fingerprint column names. The first column holds comma-separated bits
+        enclosed in square brackets.
     structural_columns : list[str]
         Structural descriptor column names, in feature order.
     perovskite_family_columns : list[str]
@@ -70,7 +71,7 @@ def prepare_features_and_targets(
     additive_columns : list[str]
         Binary additive column names.
     target_columns : list[str]
-        Target column names; the workflow expects a single PCE target.
+        A list containing exactly one PCE target column name.
     fingerprint_length : int, optional
         Expected number of bits per fingerprint; defaults to the paper's 2,048 bits.
     scale_continuous : bool, optional
@@ -88,11 +89,14 @@ def prepare_features_and_targets(
     Raises
     ------
     ValueError
-        If fingerprint_length is not positive, or a fingerprint has the wrong length
-        or contains values other than 0 and 1.
+        If the configuration does not specify exactly one target column
+        or a positive fingerprint length, or a fingerprint is missing,
+        malformed, the wrong length, or contains a value other than 0 or 1.
     """
     if fingerprint_length < 1:
-        raise ValueError("``fingerprint_length`` must be positive")
+        raise ValueError("fingerprint_length must be positive")
+    if len(target_columns) != 1:
+        raise ValueError("target_columns must contain exactly one PCE target column")
 
     # Remove literal quotes from CSV PCE values used as targets.
     targets = (
@@ -103,6 +107,13 @@ def prepare_features_and_targets(
     # Check the numeric values before converting them to integer bits.
     fingerprints = []
     for row, value in enumerate(df[fingerprint_columns[0]]):
+        if not isinstance(value, str):
+            raise ValueError(f"Row {row}: fingerprint must be a bracketed string")
+        value = value.strip()
+        if not (value.startswith("[") and value.endswith("]")):
+            raise ValueError(
+                f"Row {row}: fingerprint must be enclosed in square brackets"
+            )
         try:
             # Remove surrounding brackets "[]", split values at commas, and convert to float.
             fingerprint = [float(bit) for bit in value[1:-1].split(",")]
@@ -162,6 +173,8 @@ def split_devices(features, targets, device_ids, config):
         Experiment settings. `test_proportion` sets the held-out fraction.
         `pce_bin_edge_count` sets the number of stratification bin edges
         and defaults to seven (as used in the original publication).
+        `split_seed` controls the random train/test split and defaults to
+        2022 to preserve the published device assignments.
 
     Returns
     -------

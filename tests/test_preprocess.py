@@ -58,13 +58,54 @@ def test_preprocess_rejects_wrong_fingerprint_length() -> None:
         )
 
 
-@pytest.mark.parametrize("bit", ["2", "-1", "0.5", "1.5", "nan", "inf", "oops"])
+@pytest.mark.parametrize("bit", ["2", "-1", "0.5", "1.5", "nan", "inf"])
 def test_preprocess_rejects_nonbinary_fingerprints(bit: str) -> None:
     """Reject nonbinary entries before an integer conversion can truncate them."""
     data = pd.DataFrame({"fingerprint": [f"[0, {bit}, 1, 0]"], "PCE (%)": ["'10.0'"]})
     with pytest.raises(ValueError, match="Row 0: fingerprint values must be 0 or 1"):
         prepare_features_and_targets(
             data, ["fingerprint"], [], [], [], [], [], ["PCE (%)"], fingerprint_length=4
+        )
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("[0, oops, 1, 0]", "fingerprint contains a non-numeric entry"),
+        ("01,0,10", "fingerprint must be enclosed in square brackets"),
+        (None, "fingerprint must be a bracketed string"),
+    ],
+)
+def test_preprocess_rejects_malformed_fingerprints(
+    value: str | None, message: str
+) -> None:
+    """
+    Reject malformed fingerprint cells and identify the affected row.
+    """
+    data = pd.DataFrame({"fingerprint": [value], "PCE (%)": [10.0]})
+    with pytest.raises(ValueError, match=f"Row 0: {message}"):
+        prepare_features_and_targets(
+            data, ["fingerprint"], [], [], [], [], [], ["PCE (%)"], fingerprint_length=4
+        )
+
+
+@pytest.mark.parametrize("target_columns", [[], ["PCE (%)", "other"]])
+def test_preprocess_requires_one_target(target_columns: list[str]) -> None:
+    """
+    Require one PCE target per device.
+    """
+    data = pd.DataFrame({"fingerprint": ["[0, 1]"], "PCE (%)": [10.0], "other": [5.0]})
+    with pytest.raises(ValueError, match="target_columns must contain exactly one"):
+        prepare_features_and_targets(
+            data,
+            ["fingerprint"],
+            [],
+            [],
+            [],
+            [],
+            [],
+            target_columns,
+            fingerprint_length=2,
         )
 
 
