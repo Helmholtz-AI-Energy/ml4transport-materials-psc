@@ -64,7 +64,14 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
     model_name = config["ml"]
     if model_name not in {"KRR", "kNN", "GPR"}:
         raise ValueError(f"Unknown model: {model_name}")
-    feature_columns = tuple(config[f"xcols_{block}"] for block in FEATURE_BLOCKS)
+    feature_columns = (
+        config["xcols_fp"],
+        config["xcols_mol"],
+        config["xcols_type"],
+        config["xcols_arch"],
+        config["xcols_dft"],
+        config["xcols_dope"],
+    )
     target_columns = config["ycols"]
     if print_plots is None:
         print_plots = config["print_plots"]

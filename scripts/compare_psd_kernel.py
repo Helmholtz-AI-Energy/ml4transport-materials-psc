@@ -28,7 +28,14 @@ output = parser.parse_args().output
 output.mkdir(parents=True, exist_ok=True)
 config = read_config("examples/plot_fig6/input_htms_PCE_predictor.toml")
 df = load_dataset(config["inp_csv_file"])
-columns = tuple(config[f"xcols_{block}"] for block in FEATURE_BLOCKS)
+columns = (
+    config["xcols_fp"],
+    config["xcols_mol"],
+    config["xcols_type"],
+    config["xcols_arch"],
+    config["xcols_dft"],
+    config["xcols_dope"],
+)
 raw, target = prepare_features_and_targets(
     df,
     *columns,
