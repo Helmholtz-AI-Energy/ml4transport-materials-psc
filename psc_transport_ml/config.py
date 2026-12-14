@@ -1,8 +1,9 @@
 import tomllib
 from pathlib import Path
+from typing import Any
 
 
-def read_config(input_config: str | Path) -> dict:
+def read_config(input_config: str | Path) -> dict[str, Any]:
     """
     Read model settings from a TOML configuration file.
 

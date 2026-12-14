@@ -1,5 +1,6 @@
 from argparse import ArgumentParser
 from pathlib import Path
+from typing import Literal, overload
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -46,6 +47,7 @@ raw, target = prepare_features_and_targets(
 train, test, y_train, y_test, train_ids, test_ids = split_devices(
     raw, target, df["No."].to_numpy(), config
 )
+assert test is not None and y_test is not None and test_ids is not None
 settings = {
     name: config[name]
     for name in ("alpha", *(f"gamma_{block}" for block in FEATURE_BLOCKS))
@@ -70,10 +72,31 @@ class HTMCovariance(Kernel):
     Expose the fixed HTM pairwise covariance through the GP kernel API.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
-    def __call__(self, x, y=None, eval_gradient=False):
+    @overload
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: Literal[False] = False,
+    ) -> np.ndarray: ...
+
+    @overload
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]: ...
+
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         """
         Evaluate the fixed PSD kernel between two device matrices.
 
@@ -99,7 +122,7 @@ class HTMCovariance(Kernel):
             return gram, np.empty((*gram.shape, 0))
         return gram
 
-    def diag(self, x):
+    def diag(self, x: np.ndarray) -> np.ndarray:
         """
         Return self-covariances for the given devices.
 
@@ -115,7 +138,7 @@ class HTMCovariance(Kernel):
         """
         return np.ones(len(x))
 
-    def is_stationary(self):
+    def is_stationary(self) -> bool:
         """
         Indicate that Tanimoto similarity depends on the absolute inputs.
         """
@@ -155,7 +178,7 @@ for block, names in zip(FEATURE_BLOCKS[1:], columns[1:], strict=True):
     offset = end
 
 
-def scaled_gram(mask):
+def scaled_gram(mask: np.ndarray | slice) -> np.ndarray:
     """
     Build the training-cohort kernel matrix with fold-local scaling.
 

@@ -1,9 +1,13 @@
+from collections.abc import Callable, Mapping
+from typing import Any, cast
+
+import numpy as np
 from scipy.optimize import differential_evolution
 
 from .models import FEATURE_BLOCKS
 
 
-def search_parameters(model_name, settings):
+def search_parameters(model_name: str, settings: Mapping[str, float]) -> list[str]:
     """
     Identify parameters to tune in the order used by the CV objective.
 
@@ -30,13 +34,17 @@ def search_parameters(model_name, settings):
     return names
 
 
-def optimize_hyperparameters(config, settings, objective):
+def optimize_hyperparameters(
+    config: Mapping[str, Any],
+    settings: dict[str, float],
+    objective: Callable[[np.ndarray | None, dict[str, float]], float],
+) -> dict[str, float]:
     """
     Select KRR or kNN settings by minimizing training CV RMSE.
 
     Parameters
     ----------
-    config : dict
+    config : Mapping[str, Any]
         Experiment settings with the model name, bounds for tunable
         parameters, and differential evolution options. For kNN,
         `neighbors` lists the neighbor counts to compare.
@@ -95,7 +103,11 @@ def optimize_hyperparameters(config, settings, objective):
     return best_settings
 
 
-def cv_objective(evaluation, values, settings):
+def cv_objective(
+    evaluation: Callable[..., float | dict[str, Any]],
+    values: np.ndarray | None,
+    settings: dict[str, float],
+) -> float:
     """
     Pass optimizer candidates to the evaluator in CV-only mode.
 
@@ -113,4 +125,4 @@ def cv_objective(evaluation, values, settings):
     float
         Cross-validation RMSE in PCE percentage points.
     """
-    return evaluation(values, all_hyperparams=settings, final_call=False)
+    return cast(float, evaluation(values, all_hyperparams=settings, final_call=False))

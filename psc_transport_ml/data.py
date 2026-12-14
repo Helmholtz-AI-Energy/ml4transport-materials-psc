@@ -1,5 +1,7 @@
 import math
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -157,7 +159,19 @@ def prepare_features_and_targets(
     return features, targets
 
 
-def split_devices(features, targets, device_ids, config):
+def split_devices(
+    features: np.ndarray,
+    targets: np.ndarray,
+    device_ids: np.ndarray,
+    config: Mapping[str, Any],
+) -> tuple[
+    np.ndarray,
+    np.ndarray | None,
+    np.ndarray,
+    np.ndarray | None,
+    np.ndarray,
+    np.ndarray | None,
+]:
     """
     Split device arrays together using PCE-stratified sampling.
 
@@ -169,7 +183,7 @@ def split_devices(features, targets, device_ids, config):
         One-dimensional PCE targets aligned with the feature rows.
     device_ids : np.ndarray
         One-dimensional device IDs in the same row order.
-    config : dict
+    config : Mapping[str, Any]
         Experiment settings. `test_proportion` sets the held-out fraction.
         `pce_bin_edge_count` sets the number of stratification bin edges
         and defaults to seven (as used in the original publication).
@@ -178,7 +192,7 @@ def split_devices(features, targets, device_ids, config):
 
     Returns
     -------
-    tuple[np.ndarray | None, ...]
+    tuple
         Six entries: training features, test features, training targets,
         test targets, training IDs, and test IDs. When the test fraction
         is zero, the training entries contain all devices and the test
@@ -187,7 +201,9 @@ def split_devices(features, targets, device_ids, config):
     # Use all rows for cross-validation unless a test set is requested.
     test_proportion = config["test_proportion"]
     features_cv, targets_cv, device_ids_cv = features, targets, device_ids
-    features_test = targets_test = device_ids_test = None
+    features_test: np.ndarray | None = None
+    targets_test: np.ndarray | None = None
+    device_ids_test: np.ndarray | None = None
     if test_proportion > 0:
         # Stratify PCE using the configured edge count.
         # Create evenly spaced PCE bin edges.

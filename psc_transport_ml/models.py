@@ -1,9 +1,11 @@
+from collections.abc import Mapping
+
 from sklearn.compose import ColumnTransformer
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF
 from sklearn.kernel_ridge import KernelRidge
 from sklearn.neighbors import KNeighborsRegressor
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .kernels import build_krr_kernel, total_dist
@@ -11,7 +13,11 @@ from .kernels import build_krr_kernel, total_dist
 FEATURE_BLOCKS = ("fp", "mol", "type", "arch", "dft", "dope")
 
 
-def build_estimator(model_name, settings, feature_columns):
+def build_estimator(
+    model_name: str,
+    settings: Mapping[str, float],
+    feature_columns: tuple[list[str], ...],
+) -> KernelRidge | KNeighborsRegressor | GaussianProcessRegressor | Pipeline:
     """
     Build an unfitted HTM regressor for training or cross-validation.
 
@@ -19,7 +25,7 @@ def build_estimator(model_name, settings, feature_columns):
     ----------
     model_name : str
         Model selector: "KRR", "kNN", or "GPR".
-    settings : dict
+    settings : Mapping[str, float]
         Model settings. KRR and kNN use feature-block weights plus `alpha`
         or `neighbor_value`, respectively. GPR uses `length_scale` and
         `noise_variance` for its fixed RBF covariance.
@@ -46,7 +52,7 @@ def build_estimator(model_name, settings, feature_columns):
         # Locate the continuous blocks relative to the end of each row,
         # independent of the number of fingerprint bits.
         offset = -sum(map(len, feature_columns[1:]))
-        continuous = []
+        continuous: list[int] = []
         for block, columns in zip(FEATURE_BLOCKS[1:], feature_columns[1:], strict=True):
             end = offset + len(columns)
             if block in {"mol", "dft"}:
@@ -59,7 +65,7 @@ def build_estimator(model_name, settings, feature_columns):
         )
         return make_pipeline(scale, regressor)
 
-    similarity = {
+    similarity: dict[str, float | list[str]] = {
         f"gamma_{block}": abs(settings[f"gamma_{block}"]) for block in FEATURE_BLOCKS
     }
     similarity.update(
