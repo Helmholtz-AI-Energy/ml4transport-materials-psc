@@ -7,6 +7,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 DEFAULT_FINGERPRINT_LENGTH = 2048
+DEFAULT_PCE_BIN_EDGE_COUNT = 7
 
 
 def load_htm_dataset(path: str | Path) -> pd.DataFrame:
@@ -91,20 +92,24 @@ def prepare_features_and_targets(
         or contains values other than 0 and 1.
     """
     if fingerprint_length < 1:
-        raise ValueError("fingerprint_length must be positive")
+        raise ValueError("``fingerprint_length`` must be positive")
 
-    # Remove literal quotes from CSV PCE values.
+    # Remove literal quotes from CSV PCE values used as targets.
     targets = (
         df[target_columns].replace("'", "", regex=True).to_numpy(dtype=float).ravel()
     )
 
+    # Process fingerprint values.
     # Check the numeric values before converting them to integer bits.
     fingerprints = []
     for row, value in enumerate(df[fingerprint_columns[0]]):
         try:
+            # Remove surrounding brackets "[]", split values at commas, and convert to float.
             fingerprint = [float(bit) for bit in value[1:-1].split(",")]
-        except ValueError as error:
-            raise ValueError(f"Row {row}: fingerprint values must be 0 or 1") from error
+        except ValueError as error:  # Exception chaining
+            raise ValueError(
+                f"Row {row}: fingerprint contains a non-numeric entry"
+            ) from error
         if len(fingerprint) != fingerprint_length:
             raise ValueError(
                 f"Row {row}: expected {fingerprint_length} fingerprint bits, "
@@ -114,11 +119,15 @@ def prepare_features_and_targets(
             raise ValueError(f"Row {row}: fingerprint values must be 0 or 1")
         fingerprints.append([int(bit) for bit in fingerprint])
 
+    # Prepare structural and electronic descriptors, as specified in the toml config file.
     # Fit on all rows to retain the paper's preprocessing; binary features stay unscaled.
     structural = df[structural_columns].to_numpy(dtype=float)
     electronic = df[electronic_columns].to_numpy(dtype=float)
+    # Standardize features to make them all equally important in the feature-distance-based kernel metric used later.
     if scale_continuous:
-        if structural.shape[1]:
+        if structural.shape[
+            1
+        ]:  # Scale if block contains at least one descriptor column.
             structural = StandardScaler().fit_transform(structural)
         if electronic.shape[1]:
             electronic = StandardScaler().fit_transform(electronic)
@@ -152,7 +161,7 @@ def split_devices(features, targets, device_ids, config):
     config : dict
         Experiment settings. `test_proportion` sets the held-out fraction.
         `pce_bin_edge_count` sets the number of stratification bin edges
-        and defaults to seven.
+        and defaults to seven (as used in the original publication).
 
     Returns
     -------
@@ -166,13 +175,16 @@ def split_devices(features, targets, device_ids, config):
     features_cv, targets_cv, device_ids_cv = features, targets, device_ids
     features_test = targets_test = device_ids_test = None
     if config["test_proportion"] > 0:
-        # Stratify PCE using the configured edge count; the paper used seven.
+        # Stratify PCE using the configured edge count.
+        # Create evenly spaced PCE bin edges.
         bin_edges = np.linspace(
             math.floor(targets.min()),
             math.ceil(targets.max()),
-            config.get("pce_bin_edge_count", 7),
+            config.get("pce_bin_edge_count", DEFAULT_PCE_BIN_EDGE_COUNT),
         )
         # Split features, targets, and IDs together to keep rows aligned.
+        # Stratification assigns each device a bin label that are used to aim for similar proportions of lower- and
+        # higher-PCE labels in the training and test sets.
         (
             features_cv,
             features_test,
@@ -185,7 +197,7 @@ def split_devices(features, targets, device_ids, config):
             targets,
             device_ids_cv,
             test_size=config["test_proportion"],
-            random_state=2022,
+            random_state=config.get("split_seed", 2022),
             stratify=np.digitize(targets, bin_edges),
         )
 
