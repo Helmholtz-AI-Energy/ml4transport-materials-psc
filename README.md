@@ -118,6 +118,24 @@ they are used to rank candidates.
 
 ---
 
+## GPR with the adapted HTM kernel
+
+From the repository root, run the PSD GPR example:
+
+```bash
+python -m psc_transport_ml.htms_pce_predictor examples/gpr_baseline/input_psd.toml
+```
+
+The example uses the Figure 6 data, held-out devices, feature weights, and a
+fixed noise variance of 0.040924. It uses 10-fold CV on the training devices.
+
+The adapted covariance uses nonnegative HTM feature-block weights and the
+unsquared Tanimoto distance in its fingerprint factor. This runs the GPR
+workflow with fixed settings. The comparison below matches KRR and GPR and
+evaluates a training-selected noise variance.
+
+---
+
 ## HTM comparison with the PSD kernel
 
 From the repository root, run matched KRR and GPR on the Figure 6 split:

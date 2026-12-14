@@ -33,6 +33,8 @@ def evaluate_model(
     print_plots: bool,
     device_ids_cv: np.ndarray,
     device_ids_test: np.ndarray | None,
+    *,
+    gpr_kernel: str = "rbf",
 ) -> float | dict:
     """
     Evaluate a candidate model or report its final predictions.
@@ -80,6 +82,8 @@ def evaluate_model(
         Device IDs aligned with the training rows.
     device_ids_test : np.ndarray | None
         Device IDs aligned with held-out rows, if present.
+    gpr_kernel : str, optional
+        Covariance to use for GPR, either "rbf" or "htm_psd".
 
     Returns
     -------
@@ -95,6 +99,7 @@ def evaluate_model(
         model_name,
         all_hyperparams,
         (xcols_fp, xcols_mol, xcols_type, xcols_arch, xcols_dft, xcols_dope),
+        gpr_kernel=gpr_kernel,
     )
     y_cv_real, y_cv_predicted = kf_loo_cv(
         features_cv, targets_cv, estimator, cv_method, kfold

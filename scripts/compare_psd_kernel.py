@@ -1,13 +1,11 @@
 from argparse import ArgumentParser
 from pathlib import Path
-from typing import Literal, overload
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 from scipy.spatial.distance import cdist
 from sklearn.gaussian_process import GaussianProcessRegressor
-from sklearn.gaussian_process.kernels import Kernel
 from sklearn.kernel_ridge import KernelRidge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 from sklearn.preprocessing import StandardScaler
@@ -18,7 +16,7 @@ from psc_transport_ml.data import (
     prepare_features_and_targets,
     split_devices,
 )
-from psc_transport_ml.kernels import build_krr_kernel
+from psc_transport_ml.kernels import HTMCovariance
 from psc_transport_ml.models import FEATURE_BLOCKS, build_estimator
 
 parser = ArgumentParser(
@@ -63,89 +61,10 @@ for block, names in zip(FEATURE_BLOCKS[1:], columns[1:], strict=True):
         krr_test[:, features] = scaler.transform(test[:, features])
     offset = end
 
-pairwise = build_krr_kernel(psd=True)
 parameters = build_estimator("KRR", settings, columns).kernel_params
 
 
-class HTMCovariance(Kernel):
-    """
-    Expose the fixed HTM pairwise covariance through the GP kernel API.
-    """
-
-    def __init__(self) -> None:
-        pass
-
-    @overload
-    def __call__(
-        self,
-        x: np.ndarray,
-        y: np.ndarray | None = None,
-        eval_gradient: Literal[False] = False,
-    ) -> np.ndarray: ...
-
-    @overload
-    def __call__(
-        self,
-        x: np.ndarray,
-        y: np.ndarray | None = None,
-        eval_gradient: bool = False,
-    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]: ...
-
-    def __call__(
-        self,
-        x: np.ndarray,
-        y: np.ndarray | None = None,
-        eval_gradient: bool = False,
-    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-        """
-        Evaluate the fixed PSD kernel between two device matrices.
-
-        Parameters
-        ----------
-        x : np.ndarray
-            Device features with one row per device.
-        y : np.ndarray | None, optional
-            Second feature matrix. None uses `x` on both axes.
-        eval_gradient : bool, optional
-            Include a gradient array for scikit-learn's kernel interface.
-
-        Returns
-        -------
-        np.ndarray | tuple[np.ndarray, np.ndarray]
-            Kernel matrix with one row per device in `x`. When requested,
-            the gradient has an empty final axis because the kernel is fixed.
-        """
-        gram = np.array(
-            [[pairwise(a, b, **parameters) for b in (x if y is None else y)] for a in x]
-        )
-        if eval_gradient:
-            return gram, np.empty((*gram.shape, 0))
-        return gram
-
-    def diag(self, x: np.ndarray) -> np.ndarray:
-        """
-        Return self-covariances for the given devices.
-
-        Parameters
-        ----------
-        x : np.ndarray
-            Device features with one row per device.
-
-        Returns
-        -------
-        np.ndarray
-            One unit self-covariance per device.
-        """
-        return np.ones(len(x))
-
-    def is_stationary(self) -> bool:
-        """
-        Indicate that Tanimoto similarity depends on the absolute inputs.
-        """
-        return False
-
-
-covariance = HTMCovariance()
+covariance = HTMCovariance(parameters)
 train_gram = covariance(krr_train)
 test_gram = covariance(krr_test, krr_train)
 combined_gram = covariance(np.vstack((krr_train, krr_test)))

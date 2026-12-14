@@ -8,7 +8,7 @@ from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .kernels import build_krr_kernel, total_dist
+from .kernels import HTMCovariance, build_krr_kernel, total_dist
 
 FEATURE_BLOCKS = ("fp", "mol", "type", "arch", "dft", "dope")
 
@@ -17,6 +17,8 @@ def build_estimator(
     model_name: str,
     settings: Mapping[str, float],
     feature_columns: tuple[list[str], ...],
+    *,
+    gpr_kernel: str = "rbf",
 ) -> KernelRidge | KNeighborsRegressor | GaussianProcessRegressor | Pipeline:
     """
     Build an unfitted HTM regressor for training or cross-validation.
@@ -27,10 +29,12 @@ def build_estimator(
         Model selector: "KRR", "kNN", or "GPR".
     settings : Mapping[str, float]
         Model settings. KRR and kNN use feature-block weights plus `alpha`
-        or `neighbor_value`, respectively. GPR uses `length_scale` and
-        `noise_variance` for its fixed RBF covariance.
+        or `neighbor_value`, respectively. GPR uses
+        `noise_variance` with either an RBF length scale or fixed HTM block weights.
     feature_columns : tuple[list[str], ...]
         Column lists in `FEATURE_BLOCKS` order, matching the feature matrix.
+    gpr_kernel : str, optional
+        GPR covariance: "rbf" or the adapted "htm_psd" kernel.
 
     Returns
     -------
@@ -43,37 +47,47 @@ def build_estimator(
     ValueError
         If the model name is unsupported.
     """
+    if model_name == "GPR" and gpr_kernel == "rbf":
+        kernel = RBF(length_scale=settings["length_scale"])
+    else:
+        similarity: dict[str, float | list[str]] = {
+            f"gamma_{block}": abs(settings[f"gamma_{block}"])
+            for block in FEATURE_BLOCKS
+        }
+        similarity.update(
+            {
+                f"xcols_{block}": columns
+                for block, columns in zip(FEATURE_BLOCKS, feature_columns, strict=True)
+            }
+        )
+        if model_name == "GPR":
+            if gpr_kernel != "htm_psd":
+                raise ValueError(f"Unknown GPR kernel: {gpr_kernel}")
+            kernel = HTMCovariance(similarity)
+
     if model_name == "GPR":
         regressor = GaussianProcessRegressor(
-            kernel=RBF(length_scale=settings["length_scale"]),
+            kernel=kernel,
             alpha=settings["noise_variance"],
             optimizer=None,
         )
-        # Locate the continuous blocks relative to the end of each row,
-        # independent of the number of fingerprint bits.
+        # Scale continuous blocks while keeping the feature order used by the HTM kernel.
         offset = -sum(map(len, feature_columns[1:]))
-        continuous: list[int] = []
+        if not (feature_columns[1] or feature_columns[4]):
+            return regressor
+        transformers: list[tuple[str, StandardScaler | str, slice]] = [
+            ("fingerprint", "passthrough", slice(None, offset))
+        ]
         for block, columns in zip(FEATURE_BLOCKS[1:], feature_columns[1:], strict=True):
             end = offset + len(columns)
-            if block in {"mol", "dft"}:
-                continuous.extend(range(offset, end))
+            if columns:
+                transform = (
+                    StandardScaler() if block in {"mol", "dft"} else "passthrough"
+                )
+                transformers.append((block, transform, slice(offset, end or None)))
             offset = end
-        if not continuous:
-            return regressor
-        scale = ColumnTransformer(
-            [("continuous", StandardScaler(), continuous)], remainder="passthrough"
-        )
-        return make_pipeline(scale, regressor)
+        return make_pipeline(ColumnTransformer(transformers), regressor)
 
-    similarity: dict[str, float | list[str]] = {
-        f"gamma_{block}": abs(settings[f"gamma_{block}"]) for block in FEATURE_BLOCKS
-    }
-    similarity.update(
-        {
-            f"xcols_{block}": columns
-            for block, columns in zip(FEATURE_BLOCKS, feature_columns, strict=True)
-        }
-    )
     if model_name == "kNN":
         return KNeighborsRegressor(
             n_neighbors=settings["neighbor_value"],

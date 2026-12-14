@@ -1,0 +1,77 @@
+# GPR with the adapted PSD HTM kernel on the Figure 6 train/test split.
+
+# Homogeneous HTM dataset. Resolve this path from the directory where you run the command.
+inp_csv_file = "data/database_homogeneous.csv"
+
+# Save a prediction-versus-measurement plot when true.
+print_plots = false
+
+# Expected number of bits in each fingerprint already stored in the CSV.
+fingerprint_length = 2048
+
+# CSV column containing each molecule's binary fingerprint.
+xcols_fp = ["fingerprint"]
+
+# Molecular structure descriptors. The GPR pipeline scales these during each fit.
+xcols_mol = ["spiro", "carbazole", "triphenylamine", "acenaphthene", "benzotrithiophene", "CSP3", "aliphatic_carbocycles", "aliphatic_heterocycles", "PBF"]
+
+# One-hot indicators for perovskite families.
+xcols_type = ["OHE_Family_1", "OHE_Family_2", "OHE_Family_3", "OHE_Family_4", "OHE_Family_5", "OHE_Family_6"]
+
+# One-hot indicators for device architectures.
+xcols_arch = ["OHE_IP", "OHE_M", "OHE_P"]
+
+# Electronic descriptors from DFT. The GPR pipeline scales these during each fit.
+xcols_dft = ["HOMO_E", "LUMO_E", "Reorg"]
+
+# Binary indicators for dopants and additives.
+xcols_dope = ["OHE_LiTFSi", "OHE_t-BP", "OHE_FK102", "OHE_FK209", "OHE_FK269", "OHE_F4-TCNQ", "OHE_MY11", "OHE_Et4N-TFSI", "OHE_H-TFSI", "OHE_2-Py"]
+
+# Target column for device power conversion efficiency (PCE), in percent.
+ycols = ["PCE (%)"]
+
+# Select Gaussian process regression.
+ml = "GPR"
+
+# Use the adapted HTM covariance with unsquared Tanimoto distance.
+gpr_kernel = "htm_psd"
+
+# Use the fixed example settings below. This workflow does not tune GPR settings.
+optimize_hyperparams = false
+
+# Use k-fold cross-validation on the training devices.
+cv = "kf"
+
+# Number of folds when cv is set to kf.
+kfold = 10
+
+# Fraction of devices reserved for the final test before cross-validation.
+test_proportion = 0.1
+
+# Number of PCE bin edges used to stratify the train/test split, not the number of folds.
+pce_bin_edge_count = 7
+
+# Seed for the same held-out devices as Figure 6.
+split_seed = 2022
+
+# Fingerprint Tanimoto weight.
+gamma_fp = 1.0
+
+# Molecular structure descriptor weight.
+gamma_mol = 0.000155
+
+# Perovskite-family weight. Zero disables this block.
+gamma_type = 0.0
+
+# Device-architecture weight. Zero disables this block.
+gamma_arch = 0.0
+
+# Electronic descriptor weight.
+gamma_dft = 2.6e-05
+
+# Dopant and additive weight.
+gamma_dope = 0.071131
+
+# Observation noise variance in squared PCE percentage points.
+# Use the Figure 6 KRR regularization value for this example.
+noise_variance = 0.040924

@@ -1,7 +1,9 @@
 import sys
 from collections.abc import Callable
+from typing import Literal, overload
 
 import numpy as np
+from sklearn.gaussian_process.kernels import Kernel
 
 
 def total_dist(
@@ -398,3 +400,85 @@ def build_krr_kernel(*, psd: bool = False) -> Callable[..., float]:
         return kernel_value
 
     return krr_kernel
+
+
+class HTMCovariance(Kernel):
+    """
+    Expose the fixed HTM pairwise covariance through the GP kernel API.
+    """
+
+    def __init__(self, parameters: dict[str, float | list[str]]) -> None:
+        self.parameters = parameters
+
+    @overload
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: Literal[False] = False,
+    ) -> np.ndarray: ...
+
+    @overload
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]: ...
+
+    def __call__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray | None = None,
+        eval_gradient: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+        """
+        Evaluate the fixed PSD kernel between two device matrices.
+
+        Parameters
+        ----------
+        x : np.ndarray
+            Device features with one row per device.
+        y : np.ndarray | None, optional
+            Second feature matrix. None uses `x` on both axes.
+        eval_gradient : bool, optional
+            Include a gradient array for scikit-learn's kernel interface.
+
+        Returns
+        -------
+        np.ndarray | tuple[np.ndarray, np.ndarray]
+            Kernel matrix with one row per device in `x`. When requested,
+            the gradient has an empty final axis because the kernel is fixed.
+        """
+        pairwise = build_krr_kernel(psd=True)
+        gram = np.array(
+            [
+                [pairwise(a, b, **self.parameters) for b in (x if y is None else y)]
+                for a in x
+            ]
+        )
+        if eval_gradient:
+            return gram, np.empty((*gram.shape, 0))
+        return gram
+
+    def diag(self, x: np.ndarray) -> np.ndarray:
+        """
+        Return self-covariances for the given devices.
+
+        Parameters
+        ----------
+        x : np.ndarray
+            Device features with one row per device.
+
+        Returns
+        -------
+        np.ndarray
+            One unit self-covariance per device.
+        """
+        return np.ones(len(x))
+
+    def is_stationary(self) -> bool:
+        """
+        Indicate that Tanimoto similarity depends on the absolute inputs.
+        """
+        return False

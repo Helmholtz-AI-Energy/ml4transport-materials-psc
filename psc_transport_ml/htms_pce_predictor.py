@@ -93,15 +93,27 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
         device_ids_test,
     ) = split_devices(features, targets, df["No."].to_numpy(), config)
 
+    # GPR uses fixed noise and covariance settings. KRR and kNN can tune their settings.
+    gpr_kernel = config.get("gpr_kernel", "rbf")
     if model_name == "GPR":
-        settings = {
-            "length_scale": config.get("length_scale", 1.0),
-            "noise_variance": config.get("noise_variance", 0.1),
-        }
-        if not all(math.isfinite(value) and value > 0 for value in settings.values()):
-            raise ValueError(
-                "GPR length_scale and noise_variance must be positive and finite"
-            )
+        settings = {"noise_variance": config.get("noise_variance", 0.1)}
+        noise = settings["noise_variance"]
+        if not math.isfinite(noise) or noise <= 0:
+            raise ValueError("GPR noise_variance must be positive and finite")
+        if gpr_kernel == "rbf":
+            length_scale = config.get("length_scale", 1.0)
+            if not math.isfinite(length_scale) or length_scale <= 0:
+                raise ValueError("GPR length_scale must be positive and finite")
+            settings["length_scale"] = length_scale
+        elif gpr_kernel == "htm_psd":
+            for block in FEATURE_BLOCKS:
+                name = f"gamma_{block}"
+                weight = config[name]
+                if not math.isfinite(weight) or weight < 0:
+                    raise ValueError(f"GPR {name} must be nonnegative and finite")
+                settings[name] = weight
+        else:
+            raise ValueError(f"Unknown GPR kernel: {gpr_kernel}")
     else:
         settings = {
             f"gamma_{block}": config[f"gamma_{block}"] for block in FEATURE_BLOCKS
@@ -130,6 +142,7 @@ def main(input_config: str | Path, *, print_plots: bool | None = None) -> dict:
         print_plots=print_plots,
         device_ids_cv=device_ids_cv,
         device_ids_test=device_ids_test,
+        gpr_kernel=gpr_kernel,
     )
     if config["optimize_hyperparams"]:
         objective = partial(cv_objective, evaluation)
