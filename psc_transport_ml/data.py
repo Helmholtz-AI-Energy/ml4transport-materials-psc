@@ -172,9 +172,10 @@ def split_devices(features, targets, device_ids, config):
         entries are None.
     """
     # Use all rows for cross-validation unless a test set is requested.
+    test_proportion = config["test_proportion"]
     features_cv, targets_cv, device_ids_cv = features, targets, device_ids
     features_test = targets_test = device_ids_test = None
-    if config["test_proportion"] > 0:
+    if test_proportion > 0:
         # Stratify PCE using the configured edge count.
         # Create evenly spaced PCE bin edges.
         bin_edges = np.linspace(
@@ -182,6 +183,29 @@ def split_devices(features, targets, device_ids, config):
             math.ceil(targets.max()),
             config.get("pce_bin_edge_count", DEFAULT_PCE_BIN_EDGE_COUNT),
         )
+        pce_bins = np.digitize(targets, bin_edges)
+
+        occupied_bins, bin_counts = np.unique(pce_bins, return_counts=True)
+        sparse_bins = occupied_bins[bin_counts < 2]
+
+        if sparse_bins.size:
+            raise ValueError(
+                "PCE stratification requires at least two devices per occupied bin. "
+                f"Bins with only one device: {sparse_bins.tolist()}. "
+                "Try a smaller ``pce_bin_edge_count``."
+            )
+
+        # scikit-learn rounds a fractional test size up to a whole device.
+        n_test = math.ceil(len(targets) * test_proportion)
+        n_train = len(targets) - n_test
+        n_bins = len(occupied_bins)
+        if min(n_train, n_test) < n_bins:
+            raise ValueError(
+                f"PCE stratification has {n_bins} occupied bins, but the split "
+                f"has only {n_train} training slots and {n_test} test slots available. "
+                "Adjust ``test_proportion`` or reduce ``pce_bin_edge_count``."
+            )
+
         # Split features, targets, and IDs together to keep rows aligned.
         # Stratification assigns each device a bin label that are used to aim for similar proportions of lower- and
         # higher-PCE labels in the training and test sets.
@@ -198,7 +222,7 @@ def split_devices(features, targets, device_ids, config):
             device_ids_cv,
             test_size=config["test_proportion"],
             random_state=config.get("split_seed", 2022),
-            stratify=np.digitize(targets, bin_edges),
+            stratify=pce_bins,
         )
 
     return (
