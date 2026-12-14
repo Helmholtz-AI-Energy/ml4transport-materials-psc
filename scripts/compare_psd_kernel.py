@@ -59,13 +59,16 @@ parameters = build_estimator("KRR", settings, columns).kernel_params
 
 
 class HTMCovariance(Kernel):
-    """Expose the fixed HTM pairwise covariance through the GP kernel API."""
+    """
+    Expose the fixed HTM pairwise covariance through the GP kernel API.
+    """
 
     def __init__(self):
         pass
 
     def __call__(self, x, y=None, eval_gradient=False):
-        """Evaluate the fixed PSD kernel between two device matrices.
+        """
+        Evaluate the fixed PSD kernel between two device matrices.
 
         Parameters
         ----------
@@ -90,7 +93,8 @@ class HTMCovariance(Kernel):
         return gram
 
     def diag(self, x):
-        """Return self-covariances for the given devices.
+        """
+        Return self-covariances for the given devices.
 
         Parameters
         ----------
@@ -105,7 +109,9 @@ class HTMCovariance(Kernel):
         return np.ones(len(x))
 
     def is_stationary(self):
-        """Indicate that Tanimoto similarity depends on the absolute inputs."""
+        """
+        Indicate that Tanimoto similarity depends on the absolute inputs.
+        """
         return False
 
 
@@ -143,7 +149,8 @@ for block, names in zip(FEATURE_BLOCKS[1:], columns[1:], strict=True):
 
 
 def scaled_gram(mask):
-    """Build the training-cohort kernel matrix with fold-local scaling.
+    """
+    Build the training-cohort kernel matrix with fold-local scaling.
 
     Parameters
     ----------

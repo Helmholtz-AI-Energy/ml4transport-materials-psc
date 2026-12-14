@@ -10,7 +10,8 @@ DEFAULT_FINGERPRINT_LENGTH = 2048
 
 
 def load_dataset(path: str | Path) -> pd.DataFrame:
-    """Load device records from the CSV configured for an HTM run.
+    """
+    Load device records from the CSV configured for an HTM run.
 
     Parameters
     ----------
@@ -137,7 +138,8 @@ def prepare_features_and_targets(
 
 
 def split_devices(features, targets, device_ids, config):
-    """Split device arrays together using PCE-stratified sampling.
+    """
+    Split device arrays together using PCE-stratified sampling.
 
     Parameters
     ----------

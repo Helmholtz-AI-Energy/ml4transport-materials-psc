@@ -1,4 +1,6 @@
-"""Check the TOML-driven GPR baseline and uncertainty output."""
+"""
+Check the TOML-driven GPR baseline and uncertainty output.
+"""
 
 from pathlib import Path
 
@@ -11,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_gpr_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Return finite predictions and measurement uncertainty for the held-out rows."""
+    """
+    Return finite predictions and measurement uncertainty for the held-out rows.
+    """
     monkeypatch.chdir(ROOT)
     result = main(ROOT / "examples/gpr_baseline/input.toml")
     test = result["test"]

@@ -34,7 +34,8 @@ def evaluate_model(
     device_ids_cv: np.ndarray,
     device_ids_test: np.ndarray | None,
 ) -> float | dict:
-    """Evaluate a candidate model or report its final predictions.
+    """
+    Evaluate a candidate model or report its final predictions.
 
     Parameters
     ----------

@@ -4,7 +4,8 @@ from .models import FEATURE_BLOCKS
 
 
 def search_parameters(model_name, settings):
-    """Identify parameters to tune in the order used by the CV objective.
+    """
+    Identify parameters to tune in the order used by the CV objective.
 
     Parameters
     ----------
@@ -30,7 +31,8 @@ def search_parameters(model_name, settings):
 
 
 def optimize_hyperparameters(config, settings, objective):
-    """Select KRR or kNN settings by minimizing training CV RMSE.
+    """
+    Select KRR or kNN settings by minimizing training CV RMSE.
 
     Parameters
     ----------
@@ -94,7 +96,8 @@ def optimize_hyperparameters(config, settings, objective):
 
 
 def cv_objective(evaluation, values, settings):
-    """Pass optimizer candidates to the evaluator in CV-only mode.
+    """
+    Pass optimizer candidates to the evaluator in CV-only mode.
 
     Parameters
     ----------

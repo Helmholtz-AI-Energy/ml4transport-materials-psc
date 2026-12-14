@@ -1,4 +1,6 @@
-"""Regression coverage for the PSD fingerprint term."""
+"""
+Regression coverage for the PSD fingerprint term.
+"""
 
 import numpy as np
 
@@ -7,7 +9,9 @@ from psc_transport_ml.models import FEATURE_BLOCKS
 
 
 def test_psd_kernel_on_legacy_counterexample():
-    """Retain fingerprint similarity and handle empty fingerprints."""
+    """
+    Retain fingerprint similarity and handle empty fingerprints.
+    """
     fingerprints = np.array(
         [[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1], [0, 0, 0], [0, 0, 0]]
     )

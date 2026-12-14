@@ -12,7 +12,8 @@ FEATURE_BLOCKS = ("fp", "mol", "type", "arch", "dft", "dope")
 
 
 def build_estimator(model_name, settings, feature_columns):
-    """Build an unfitted HTM regressor for training or cross-validation.
+    """
+    Build an unfitted HTM regressor for training or cross-validation.
 
     Parameters
     ----------

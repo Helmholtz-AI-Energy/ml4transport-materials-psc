@@ -1,4 +1,6 @@
-"""Regression coverage for continuous hyperparameter search."""
+"""
+Regression coverage for continuous hyperparameter search.
+"""
 
 import numpy as np
 import pytest
@@ -8,7 +10,9 @@ from psc_transport_ml.optimization import optimize_hyperparameters
 
 
 def test_continuous_search_returns_selected_settings() -> None:
-    """Read SciPy's selected vector and preserve fixed parameter values."""
+    """
+    Read SciPy's selected vector and preserve fixed parameter values.
+    """
     settings = dict.fromkeys((f"gamma_{block}" for block in FEATURE_BLOCKS), 0.0)
     settings.update(gamma_mol=0.1, gamma_dft=-0.2, alpha=0.3)
     config = {

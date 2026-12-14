@@ -16,7 +16,8 @@ def plot(
     plot_name: str | Path,
     labels_plot: list[str],
 ) -> None:
-    """Save an experimental-versus-predicted PCE parity plot.
+    """
+    Save an experimental-versus-predicted PCE parity plot.
 
     Parameters
     ----------

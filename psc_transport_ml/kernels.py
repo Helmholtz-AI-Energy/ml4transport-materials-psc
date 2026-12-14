@@ -201,7 +201,8 @@ def tanimoto_dist(x1: np.ndarray, x2: np.ndarray) -> float:
 
 
 def build_krr_kernel(*, psd: bool = False) -> Callable[..., float]:
-    """Build the HTM product kernel.
+    """
+    Build the HTM product kernel.
 
     Parameters
     ----------
@@ -233,7 +234,8 @@ def build_krr_kernel(*, psd: bool = False) -> Callable[..., float]:
         xcols_dft: list[str],
         xcols_dope: list[str],
     ) -> float:
-        """Calculate a product of exponential feature-block similarities.
+        """
+        Calculate a product of exponential feature-block similarities.
 
         Parameters
         ----------

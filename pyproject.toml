@@ -81,7 +81,8 @@ target-version = "py311"
 # Unlike Flake8, Ruff doesn't enable pycodestyle warnings (`W`) or
 # McCabe complexity (`C901`) by default.
 select = ["N", "E4", "E7", "E9", "F", "D", "I"]
-ignore = ["D100", "D104"]
+# Keep opening docstring quotes on their own line, including short docstrings.
+ignore = ["D100", "D104", "D200"]
 # Enable import sorting
 extend-select = [
     "D417", # missing argument descriptions in the docstring
